@@ -52,16 +52,57 @@ router.get('/:id', async (req, res) => {
 
 // create a new borrowing
 router.post('/', validateBorrowingData, async (req, res) => {
-    const newBorrowing = await prisma.borrow.create({ data: req.body });
-    res.status(201).json(newBorrowing);
-});
+  const { bookId, memberId } = req.body
+
+  // check if book exists and is available
+  const book = await prisma.book.findUnique({ where: { id: bookId } })
+  if (!book) return res.status(404).json({ error: 'Book not found' })
+  if (book.availableCopies === 0) return res.status(400).json({ error: 'No copies available' })
+
+  // create the borrow record and update the book in one transaction
+  const [newBorrowing] = await prisma.$transaction([
+    prisma.borrow.create({ data: { bookId, memberId } }),
+    prisma.book.update({
+      where: { id: bookId },
+      data: {
+        availableCopies: book.availableCopies - 1,
+        available: book.availableCopies - 1 > 0
+      }
+    })
+  ])
+
+  res.status(201).json(newBorrowing)
+})
 
 // update a borrowing by ID
 router.put('/:id', validateUpdatedBorrowingData, async (req, res) => {
-    const { id } = req.params;
-    const updatedBorrowing = await prisma.borrow.update({ where: { id }, data: req.body });
-    res.json(updatedBorrowing);
-});
+  const { id } = req.params
+
+  // get the borrow record
+  const borrow = await prisma.borrow.findUnique({ where: { id } })
+  if (!borrow) return res.status(404).json({ error: 'Borrow record not found' })
+  if (borrow.returned) return res.status(400).json({ error: 'Book already returned' })
+
+  // get the book
+  const book = await prisma.book.findUnique({ where: { id: borrow.bookId } })
+
+  // mark as returned and update book copies in one transaction
+  const [updatedBorrowing] = await prisma.$transaction([
+    prisma.borrow.update({
+      where: { id },
+      data: { returned: true, returnedAt: new Date() }
+    }),
+    prisma.book.update({
+      where: { id: borrow.bookId },
+      data: {
+        availableCopies: book.availableCopies + 1,
+        available: true
+      }
+    })
+  ])
+
+  res.json(updatedBorrowing)
+})
 
 // delete a borrowing by ID
 router.delete('/:id', async (req, res) => {
