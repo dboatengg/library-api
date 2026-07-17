@@ -1,10 +1,11 @@
 import express from 'express';
 import prisma from '../db/prisma.js';
 import {z} from 'zod';
+import { requireAuth, requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// validation schema for book
+// validation schema for creating a new book
 const bookSchema = z.object({
   title: z.string().trim().min(1).max(255),
   author: z.string().trim().min(1).max(255),
@@ -14,25 +15,33 @@ const bookSchema = z.object({
   availableCopies: z.number().int().nonnegative()
 });
 
-// function to validate book data against the schema
+// function to validate creating new book against the schema
 const validateBookData = (req, res, next) => {
     const result = bookSchema.safeParse(req.body);
-    if (!result.success) {
-        return res.status(400).json({ error: error.errors.map(e => e.message).join(', ') });
-    }
-    next();
+    if (!result.success) return res.status(400).json({ errors: result.error.errors});
     req.body = result.data;
+    next();
 };
 
+// validation for updating a book
+const updateBookSchema = bookSchema.partial();
+
+// function to validate updating a book
+const validateUpdateBookData = (req, res, next) => {
+    const result = updateBookSchema.safeParse(req.body);
+    if(!result.success) return res.status(400).json({errors: result.error.errors});
+    req.body = result.data;
+    next();
+}
 
 // Get all books
-router.get('/', async (req, res) => {
+router.get('/', requireAuth, requireAdmin, async (req, res) => {
     const books = await prisma.book.findMany();
     res.json(books);
 });
 
 // Get a single book by ID
-router.get('/:id', async (req, res) => {
+router.get('/:id', requireAuth, async (req, res) => {
     const { id } = req.params;
     const book = await prisma.book.findUnique({ where: { id }});
     if (!book) {
@@ -42,13 +51,13 @@ router.get('/:id', async (req, res) => {
 });
 
 // Create a new book
-router.post('/', validateBookData, async (req, res) => { 
+router.post('/', validateBookData, requireAuth, async (req, res) => { 
     const newBook = await prisma.book.create({ data: req.body });
     res.status(201).json(newBook);
 });
 
 // Update a book by ID
-router.put('/:id', validateBookData, async (req, res) => {
+router.put('/:id', validateUpdateBookData, requireAuth, async (req, res) => {
     const { id } = req.params;
     const { title, author, genre, available, totalCopies, availableCopies } = req.body;
     const updatedBook = await prisma.book.update({
@@ -59,7 +68,7 @@ router.put('/:id', validateBookData, async (req, res) => {
 });
 
 // Delete a book by ID
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireAuth, async (req, res) => {
     const { id } = req.params;
     await prisma.book.delete({ where: { id } });
     res.status(204).send();

@@ -32,7 +32,7 @@ router.post('/register', validate(registerSchema), async (req, res) => {
     // check if email already exists
     const existingMember = await prisma.member.findUnique({ where: { email } })
     if (existingMember) {
-      return res.status(400).json({ error: 'Email already in use' })
+      return res.status(409).json({ error: 'Email already in use' })
     }
 
     // hash the password

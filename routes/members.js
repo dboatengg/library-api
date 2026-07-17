@@ -21,11 +21,7 @@ const validateMemberData = (req, res, next) => {
 }
 
 // schema for updating a member
-const updateMemberSchema = z.object({
-    name: z.string().min(1).optional(),
-    email: z.string().email().optional(),
-    password: z.string().min(6).optional()
-});
+const updateMemberSchema = memberSchema.partial();
 
 // function to validate updated member data against schema
 const validateUpdateMemberData = (req, res, next) => {
@@ -35,10 +31,12 @@ const validateUpdateMemberData = (req, res, next) => {
     next();
 }
 
+const memberSelect = { id: true, name: true, email: true, phone: true, location: true, role: true, createdAt: true, updatedAt: true}
+
 // get all members
 router.get('/', requireAuth, requireAdmin, async (req, res) =>{
 
-    const members = await prisma.member.findMany({  select: {id: true, name: true, email: true, phone: true, location: true, role: true, createdAt: true, updatedAt: true,}});
+    const members = await prisma.member.findMany({  select: memberSelect});
     res.json(members);
 })
 
@@ -46,26 +44,20 @@ router.get('/', requireAuth, requireAdmin, async (req, res) =>{
 router.get('/:id', requireAuth, requireAdmin, async (req, res) => {
     const { id } = req.params;
 
-    const member = await prisma.member.findUnique({ where: { id }, select: { id: true, name: true, email: true, phone: true, location: true, role: true, createdAt: true, updatedAt: true,},});
+    const member = await prisma.member.findUnique({ where: { id }, select: memberSelect});
     if (!member) return res.status(404).json({error: "Member not found"})
     res.json(member)
 });
 
 // create new member
-router.post('/', validateMemberData, requireAuth, requireAdmin, async (req, res) => {
-    const newMember = await prisma.member.create({data: req.body})
+router.post('/', requireAuth, requireAdmin, validateMemberData, async (req, res) => {
+    const newMember = await prisma.member.create({data: req.body, select:memberSelect})
     res.status(201).json(newMember)
 })
 
 // update member
-router.put('/:id', validateUpdateMemberData, requireAuth, requireAdmin, async (req, res) => {
+router.put('/:id', requireAuth, requireAdmin, validateUpdateMemberData, async (req, res) => {
     const { id } = req.params;
-    
-    // Allow admins
-    if (req.member.role !== "admin" && req.member.memberId !== id) {
-        return res.status(403).json({ error: "Forbidden" });
-    }
-
     const updatedMember = await prisma.member.update({where: {id}, data: req.body});
     res.json(updatedMember); 
 })

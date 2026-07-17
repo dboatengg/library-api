@@ -1,6 +1,7 @@
 import express from 'express';
 import prisma from '../db/prisma.js';
 import { z }  from 'zod';
+import { requireAuth, requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -27,31 +28,27 @@ const validateBorrowingData = (req, res, next) => {
 // function to validate updated borrowing data against the schema
 const validateUpdatedBorrowingData = (req, res, next) => {
     const result = updateBorrowSchema.safeParse(data);
-    if (!result.success) {
-        return res.status(400).json({ error: error.errors.map(e => e.message).join(', ') });
-    }
+    if (!result.success) return res.status(400).json({ errors: result.error.errors });
     req.body = result.data
     next();
 };
 
 // get all data
-router.get('/', async (req, res) => {
+router.get('/', requireAdmin, requireAuth, async (req, res) => {
     const borrowings = await prisma.borrow.findMany();
     res.json(borrowings);   
 });
 
 // get a single borrowing by ID
-router.get('/:id', async (req, res) => {
+router.get('/:id', requireAuth, requireAdmin, async (req, res) => {
     const {id } = req.params;
     const borrowing = await prisma.borrow.findUnique({ where: { id }});
-    if (!borrowing) {
-        return res.status(404).json({ error: 'Borrowing data not found' });
-    }
+    if (!borrowing) return res.status(404).json({ error: 'Borrowing data not found' });
     res.json(borrowing);
 })
 
 // create a new borrowing
-router.post('/', validateBorrowingData, async (req, res) => {
+router.post('/', requireAuth, requireAdmin, validateBorrowingData, async (req, res) => {
   const { bookId, memberId } = req.body
 
   // check if book exists and is available
@@ -75,7 +72,7 @@ router.post('/', validateBorrowingData, async (req, res) => {
 })
 
 // update a borrowing by ID
-router.put('/:id', validateUpdatedBorrowingData, async (req, res) => {
+router.put('/:id', requireAuth, requireAdmin, validateUpdatedBorrowingData, async (req, res) => {
   const { id } = req.params
 
   // get the borrow record
@@ -105,7 +102,7 @@ router.put('/:id', validateUpdatedBorrowingData, async (req, res) => {
 })
 
 // delete a borrowing by ID
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireAuth, requireAdmin, async (req, res) => {
     const { id } = req.params;
     await prisma.borrow.delete({ where: { id }});
     res.status(204).send();
