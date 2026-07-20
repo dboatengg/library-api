@@ -2,6 +2,7 @@ import express from 'express';
 import prisma from '../db/prisma.js';
 import {z} from 'zod';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
+import AppError from '../utils/AppError.js';
 
 const router = express.Router();
 
@@ -44,34 +45,32 @@ router.get('/', requireAuth, requireAdmin, async (req, res) => {
 router.get('/:id', requireAuth, async (req, res) => {
     const { id } = req.params;
     const book = await prisma.book.findUnique({ where: { id }});
-    if (!book) {
-        return res.status(404).json({ error: 'Book not found' });
-    }
+    if (!book) throw new AppError("Book not found", 404)    
     res.json(book);
 });
 
 // Create a new book
-router.post('/', validateBookData, requireAuth, async (req, res) => { 
+router.post('/', requireAuth, validateBookData, async (req, res) => { 
     const newBook = await prisma.book.create({ data: req.body });
     res.status(201).json(newBook);
 });
 
 // Update a book by ID
-router.put('/:id', validateUpdateBookData, requireAuth, async (req, res) => {
-    const { id } = req.params;
-    const { title, author, genre, available, totalCopies, availableCopies } = req.body;
-    const updatedBook = await prisma.book.update({
-        where: { id },
-        data: req.body
-    });
-    res.json(updatedBook);
+router.put('/:id', requireAuth, requireAdmin, validateUpdateBookData, async (req, res) => {
+  const { id } = req.params
+  const book = await prisma.book.findUnique({ where: { id } })
+  if (!book) throw new AppError('Book not found', 404) 
+  const updatedBook = await prisma.book.update({ where: { id }, data: req.body })
+  res.json(updatedBook)
 });
 
 // Delete a book by ID
-router.delete('/:id', requireAuth, async (req, res) => {
-    const { id } = req.params;
-    await prisma.book.delete({ where: { id } });
-    res.status(204).send();
-});
+router.delete('/:id', requireAuth, requireAdmin, async (req, res) => {
+  const { id } = req.params
+  const book = await prisma.book.findUnique({ where: { id } })
+  if (!book) throw new AppError('Book not found', 404) 
+  await prisma.book.delete({ where: { id } })
+  res.status(204).send()
+})
 
 export default router;

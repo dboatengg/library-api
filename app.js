@@ -4,12 +4,15 @@ import bookRoutes from './routes/books.js'
 import borrowingRoutes from './routes/borrowings.js'
 import memberRoutes from './routes/members.js'
 import authRoutes from './routes/auth.js'
+import morgan from "morgan"
+import errorHandler from "./middleware/errorHandler.js"
 
 const app = express()
 const PORT = process.env.PORT || 3000
 
 // Middleware
 app.use(express.json())
+app.use(morgan('dev'))
 
 // Public Routes
 app.use('/auth', authRoutes)
@@ -23,6 +26,20 @@ app.use('/api/members', memberRoutes)
 app.get('/', (req, res) => {
   res.send('Welcome to the Library API')
 });
+
+// error handling
+app.use(errorHandler)
+
+// another handling
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught Exception:', err)
+  process.exit(1)
+})
+
+process.on('unhandledRejection', (err) => {
+  console.error('Unhandled Rejection:', err)
+  process.exit(1)
+})
 
 // Start the server
 app.listen(PORT, () => {
