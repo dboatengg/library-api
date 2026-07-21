@@ -3,32 +3,11 @@ import prisma from '../db/prisma.js'
 import { z } from 'zod'
 import { requireAuth, requireAdmin } from '../middleware/auth.js'
 import AppError from '../utils/AppError.js'
+import { validateBorrowingMiddleware, validateUpdatedBorrowingMiddleware } from '../utils/validate.js'
 
 const router = express.Router()
 
-const borrowingSchema = z.object({
-  bookId: z.string().uuid('Invalid book ID'),
-  memberId: z.string().uuid('Invalid member ID'),
-})
 
-const updateBorrowSchema = z.object({
-  returned: z.boolean(),
-  returnedAt: z.string().datetime().optional()
-})
-
-const validateBorrowingData = (req, res, next) => {
-  const result = borrowingSchema.safeParse(req.body)
-  if (!result.success) return res.status(400).json({ errors: result.error.errors })
-  req.body = result.data
-  next()
-}
-
-const validateUpdatedBorrowingData = (req, res, next) => {
-  const result = updateBorrowSchema.safeParse(req.body) // fixed: was passing `data` instead of `req.body`
-  if (!result.success) return res.status(400).json({ errors: result.error.errors })
-  req.body = result.data
-  next()
-}
 
 // get all borrowings
 router.get('/', requireAuth, requireAdmin, async (req, res) => {
@@ -45,7 +24,7 @@ router.get('/:id', requireAuth, requireAdmin, async (req, res) => {
 })
 
 // create a new borrowing
-router.post('/', requireAuth, requireAdmin, validateBorrowingData, async (req, res) => {
+router.post('/', requireAuth, requireAdmin, validateBorrowingMiddleware, async (req, res) => {
   const { bookId, memberId } = req.body
 
   const book = await prisma.book.findUnique({ where: { id: bookId } })
@@ -67,7 +46,7 @@ router.post('/', requireAuth, requireAdmin, validateBorrowingData, async (req, r
 })
 
 // update a borrowing by ID — mark as returned
-router.put('/:id', requireAuth, requireAdmin, validateUpdatedBorrowingData, async (req, res) => {
+router.put('/:id', requireAuth, requireAdmin, validateUpdatedBorrowingMiddleware, async (req, res) => {
   const { id } = req.params
 
   const borrow = await prisma.borrow.findUnique({ where: { id } })
