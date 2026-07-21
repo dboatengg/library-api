@@ -3,6 +3,7 @@ import prisma from '../db/prisma.js'
 import { z } from 'zod'
 import { requireAdmin, requireAuth } from '../middleware/auth.js'
 import AppError from '../utils/AppError.js'
+import bcrypt from 'bcrypt'
 
 const router = express.Router()
 
@@ -55,8 +56,12 @@ router.get('/:id', requireAuth, requireAdmin, async (req, res) => {
 
 // create member
 router.post('/', requireAuth, requireAdmin, validateMemberData, async (req, res) => {
-  const newMember = await prisma.member.create({ data: req.body, select: memberSelect })
-  res.status(201).json(newMember)
+  const { name, email, password, phone, location, role } = req.body
+
+  const hashedPassword = await bcrypt.hash(password, 10);
+
+  const newMember = await prisma.member.create({ data: { name, email, password: hashedPassword, phone, location, role }, select: memberSelect });
+  res.status(201).json(newMember);
 })
 
 // update member
