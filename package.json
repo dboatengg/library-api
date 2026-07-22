@@ -23,6 +23,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
+    "build": "npx prisma migrate deploy && npx prisma generate",
     "test:run": "vitest run"
   },
   "keywords": [],
