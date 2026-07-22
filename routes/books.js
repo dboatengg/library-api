@@ -22,7 +22,7 @@ router.get('/:id', requireAuth, async (req, res) => {
 });
 
 // Create a new book
-router.post('/', requireAuth, validateBookMiddleware, async (req, res) => { 
+router.post('/', requireAuth, requireAdmin, validateBookMiddleware, async (req, res) => { 
     const newBook = await prisma.book.create({ data: req.body });
     res.status(201).json(newBook);
 });

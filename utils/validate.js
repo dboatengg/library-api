@@ -23,14 +23,14 @@ export const validateUpdateBook = (data) => {
 
 export const validateBookMiddleware = (req, res, next) => {
   const result = validateBook(req.body)
-  if (!result.success) return res.status(400).json({ errors: result.error.errors })
+  if (!result.success) return res.status(400).json({ errors: result.error.issues })
   req.body = result.data
   next()
 }
 
 export const validateUpdateBookMiddleware = (req, res, next) => {
   const result = validateUpdateBook(req.body)
-  if (!result.success) return res.status(400).json({ errors: result.error.errors })
+  if (!result.success) return res.status(400).json({ errors: result.error.issues })
   req.body = result.data
   next()
 }
@@ -49,14 +49,14 @@ export const validateUpdateMember = (data) => { return updateMemberSchema.safePa
 
 export const validateMemberMiddleware = (req, res, next) => {
   const result = validateMember(req.body)
-  if (!result.success) return res.status(400).json({ errors: result.error.errors })
+  if (!result.success) return res.status(400).json({ errors: result.error.issues })
   req.body = result.data
   next()
 }
 
 export const validateUpdateMemberMiddleware = (req, res, next) => {
   const result = valideUpdateMember(req.body)
-  if (!result.success) return res.status(400).json({ errors: result.error.errors })
+  if (!result.success) return res.status(400).json({ errors: result.error.issues })
   req.body = result.data
   next()
 }
@@ -84,14 +84,14 @@ export const validateUpdateBorrowing = (data) => {
 // Middlewares
 export const validateBorrowingMiddleware = (req, res, next) => {
   const result = validateBorrowing(req.body)
-  if (!result.success) return res.status(400).json({ errors: result.error.errors })
+  if (!result.success) return res.status(400).json({ errors: result.error.issues })
   req.body = result.data
   next()
 }
 
 export const validateUpdatedBorrowingMiddleware = (req, res, next) => {
   const result = validateUpdateBorrowing(req.body) 
-  if (!result.success) return res.status(400).json({ errors: result.error.errors })
+  if (!result.success) return res.status(400).json({ errors: result.error.issues })
   req.body = result.data
   next()
 }
