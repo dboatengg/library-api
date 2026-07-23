@@ -26,35 +26,69 @@ const validate = (schema) => (req, res, next) => {
 }
 
 // REGISTER
+// router.post('/register', validate(registerSchema), async (req, res) => {
+//     const { name, email, password } = req.body
+
+//     // check if email already exists
+//     const existingMember = await prisma.member.findUnique({ where: { email } })
+//     if (existingMember) {
+//       return res.status(409).json({ error: 'Email already in use' })
+//     }
+
+//     // hash the password
+//     const hashedPassword = await bcrypt.hash(password, 10)
+
+//     // create the member
+//     const member = await prisma.member.create({
+//       data: { name, email, password: hashedPassword }
+//     })
+
+//     // create and sign a JWT
+//     const token = jwt.sign(
+//       { memberId: member.id, email: member.email, role: member.role },
+//       process.env.JWT_SECRET,
+//       { expiresIn: '7d' } // token expires in 7 days
+//     )
+
+//     // return member (without password) and token
+//     res.status(201).json({
+//       member: { id: member.id, name: member.name, email: member.email, role: member.role },
+//       token
+//     })
+// })
+
 router.post('/register', validate(registerSchema), async (req, res) => {
-    const { name, email, password } = req.body
+  const { name, email, password } = req.body
 
-    // check if email already exists
-    const existingMember = await prisma.member.findUnique({ where: { email } })
-    if (existingMember) {
-      return res.status(409).json({ error: 'Email already in use' })
-    }
+  const existingUser = await prisma.member.findUnique({ where: { email } })
+  if (existingUser) throw new AppError('Email already in use', 400)
 
-    // hash the password
-    const hashedPassword = await bcrypt.hash(password, 10)
+  const hashedPassword = await bcrypt.hash(password, 10)
 
-    // create the member
-    const member = await prisma.member.create({
+  // wrap in transaction — if token signing fails, member creation rolls back
+  const result = await prisma.$transaction(async (tx) => {
+    const member = await tx.member.create({
       data: { name, email, password: hashedPassword }
     })
 
-    // create and sign a JWT
     const token = jwt.sign(
-      { memberId: member.id, email: member.email, role: member.role },
+      { userId: member.id, email: member.email, role: member.role },
       process.env.JWT_SECRET,
-      { expiresIn: '7d' } // token expires in 7 days
+      { expiresIn: '7d' }
     )
 
-    // return member (without password) and token
-    res.status(201).json({
-      member: { id: member.id, name: member.name, email: member.email, role: member.role },
-      token
-    })
+    return { member, token }
+  })
+
+  res.status(201).json({
+    user: {
+      id: result.member.id,
+      name: result.member.name,
+      email: result.member.email,
+      role: result.member.role
+    },
+    token: result.token
+  })
 })
 
 // LOGIN
